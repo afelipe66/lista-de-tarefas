@@ -420,8 +420,22 @@
 
         .input-area {
             display: flex;
+            flex-direction: column;
             padding: 25px;
             gap: 12px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .input-row-bottom {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
         }
 
         #taskInput {
@@ -484,6 +498,94 @@
 
         #addBtn:active {
             transform: translateY(0) scale(0.98);
+        }
+
+        /* Priority selector */
+        .priority-selector {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .priority-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+        }
+
+        .priority-btn.low {
+            background: rgba(52, 199, 89, 0.15);
+            color: #34c759;
+        }
+
+        .priority-btn.medium {
+            background: rgba(255, 204, 0, 0.15);
+            color: #ffcc00;
+        }
+
+        .priority-btn.high {
+            background: rgba(255, 59, 48, 0.15);
+            color: #ff3b30;
+        }
+
+        .priority-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .priority-btn.selected {
+            border-color: currentColor;
+            transform: scale(1.1);
+        }
+
+        .priority-btn.selected.low {
+            box-shadow: 0 0 15px rgba(52, 199, 89, 0.4);
+        }
+
+        .priority-btn.selected.medium {
+            box-shadow: 0 0 15px rgba(255, 204, 0, 0.4);
+        }
+
+        .priority-btn.selected.high {
+            box-shadow: 0 0 15px rgba(255, 59, 48, 0.4);
+        }
+
+        /* Priority badge on tasks */
+        .priority-badge {
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-right: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        .priority-badge.low {
+            background: rgba(52, 199, 89, 0.15);
+            color: #34c759;
+        }
+
+        .priority-badge.medium {
+            background: rgba(255, 204, 0, 0.15);
+            color: #ffcc00;
+        }
+
+        .priority-badge.high {
+            background: rgba(255, 59, 48, 0.15);
+            color: #ff3b30;
+            animation: pulseBadge 2s ease-in-out infinite;
+        }
+
+        @keyframes pulseBadge {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
         }
 
         .task-list {
@@ -623,6 +725,21 @@
         .task-item.completed span {
             text-decoration: line-through;
             color: rgba(255, 255, 255, 0.3);
+        }
+
+        .task-item .task-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .task-item .completed-date {
+            font-size: 0.75rem;
+            color: rgba(52, 199, 89, 0.7);
+            display: flex;
+            align-items: center;
+            gap: 5px;
         }
 
         .delete-btn {
@@ -878,8 +995,18 @@
         </header>
 
         <div class="input-area">
-            <input type="text" id="taskInput" placeholder="O que precisa ser feito?" autofocus>
-            <button id="addBtn">Adicionar</button>
+            <div class="input-row">
+                <input type="text" id="taskInput" placeholder="O que precisa ser feito?" autofocus>
+            </div>
+            <div class="input-row-bottom">
+                <div class="priority-selector">
+                    <span style="color: rgba(255,255,255,0.4); font-size: 0.8rem; margin-right: 8px;">Prioridade:</span>
+                    <button type="button" class="priority-btn low" data-priority="low" title="Baixa prioridade">↓</button>
+                    <button type="button" class="priority-btn medium selected" data-priority="medium" title="Média prioridade">―</button>
+                    <button type="button" class="priority-btn high" data-priority="high" title="Alta prioridade">↑</button>
+                </div>
+                <button id="addBtn">Adicionar</button>
+            </div>
         </div>
 
         <ul class="task-list" id="taskList"></ul>
@@ -931,6 +1058,17 @@
         let allLists = JSON.parse(localStorage.getItem('allLists')) || {};
         let tasks = [];
         let listName = 'Lista de Tarefas';
+        let selectedPriority = 'medium';
+
+        // Priority selector
+        const priorityBtns = document.querySelectorAll('.priority-btn');
+        priorityBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                priorityBtns.forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                selectedPriority = btn.dataset.priority;
+            });
+        });
 
         // Initialize
         function init() {
@@ -1330,7 +1468,11 @@
                         <input type="checkbox" ${task.completed ? 'checked' : ''} onchange="toggleTask(${index})">
                         <span class="checkmark"></span>
                     </label>
-                    <span>${escapeHtml(task.text)}</span>
+                    <span class="priority-badge ${task.priority || 'medium'}">${getPriorityLabel(task.priority)}</span>
+                    <div class="task-content">
+                        <span>${escapeHtml(task.text)}</span>
+                        ${task.completedAt ? `<span class="completed-date">✓ Concluída em ${formatDate(task.completedAt)}</span>` : ''}
+                    </div>
                     <button class="delete-btn" onclick="deleteTask(${index})">×</button>
                 </li>
             `).join('');
@@ -1345,7 +1487,7 @@
         function addTask() {
             const text = taskInput.value.trim();
             if (text) {
-                tasks.unshift({ text, completed: false });
+                tasks.unshift({ text, completed: false, priority: selectedPriority });
                 saveTasks();
                 renderTasks();
                 taskInput.value = '';
@@ -1355,6 +1497,11 @@
                 taskInput.offsetHeight;
                 taskInput.style.animation = 'shake 0.4s ease';
             }
+        }
+
+        function getPriorityLabel(priority) {
+            const labels = { low: 'Baixa', medium: 'Média', high: 'Alta' };
+            return labels[priority] || 'Média';
         }
 
         const style = document.createElement('style');
@@ -1369,11 +1516,13 @@
 
         function toggleTask(index) {
             tasks[index].completed = !tasks[index].completed;
+            if (tasks[index].completed) {
+                tasks[index].completedAt = new Date().toISOString();
+            } else {
+                delete tasks[index].completedAt;
+            }
             saveTasks();
-
-            const item = document.querySelector(`[data-index="${index}"]`);
-            item.classList.toggle('completed');
-            updateProgress();
+            renderTasks();
         }
 
         function deleteTask(index) {

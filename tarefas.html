@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lista de Tarefas</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0f0f1a;
+            min-height: 100vh;
+            padding: 40px 20px;
+            overflow-x: hidden;
+        }
+
+        /* Animated background */
+        .bg-gradient {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background:
+                radial-gradient(circle at 20% 80%, rgba(120, 0, 255, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(0, 212, 255, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 40% 40%, rgba(255, 0, 128, 0.1) 0%, transparent 40%);
+            z-index: -1;
+            animation: bgPulse 8s ease-in-out infinite;
+        }
+
+        @keyframes bgPulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.8; transform: scale(1.05); }
+        }
+
+        /* Sidebar */
+        .sidebar-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 100;
+        }
+
+        .sidebar-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 320px;
+            height: 100vh;
+            background: rgba(20, 20, 30, 0.98);
+            backdrop-filter: blur(20px);
+            border-right: 1px solid rgba(255, 255, 255, 0.08);
+            transform: translateX(-100%);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 101;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar.active {
+            transform: translateX(0);
+        }
+
+        .sidebar-header {
+            padding: 25px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sidebar-header h2 {
+            color: #fff;
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        .close-sidebar {
+            width: 36px;
+            height: 36px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .close-sidebar:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+        }
+
+        .sidebar-content::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .sidebar-content::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        .new-list-btn {
+            width: 100%;
+            padding: 14px 18px;
+            background: linear-gradient(135deg, rgba(120, 0, 255, 0.2) 0%, rgba(90, 0, 204, 0.2) 100%);
+            border: 1px dashed rgba(120, 0, 255, 0.4);
+            border-radius: 12px;
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 0.9rem;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .new-list-btn:hover {
+            background: linear-gradient(135deg, rgba(120, 0, 255, 0.3) 0%, rgba(90, 0, 204, 0.3) 100%);
+            border-color: rgba(120, 0, 255, 0.6);
+            transform: translateY(-2px);
+        }
+
+        .new-list-btn svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+
+        .saved-lists {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .saved-list-item {
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            animation: listItemIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes listItemIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .saved-list-item:hover {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(255, 255, 255, 0.1);
+            transform: translateX(4px);
+        }
+
+        .saved-list-item.active {
+            background: rgba(120, 0, 255, 0.15);
+            border-color: rgba(120, 0, 255, 0.3);
+        }
+
+        .saved-list-item .list-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 8px;
+        }
+
+        .saved-list-item .list-name {
+            color: #fff;
+            font-weight: 500;
+            font-size: 0.95rem;
+            flex: 1;
+            margin-right: 10px;
+            word-break: break-word;
+        }
+
+        .saved-list-item .delete-list-btn {
+            width: 28px;
+            height: 28px;
+            background: rgba(255, 59, 48, 0.1);
+            border: none;
+            border-radius: 8px;
+            color: #ff3b30;
+            font-size: 1rem;
+            cursor: pointer;
+            opacity: 0;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .saved-list-item:hover .delete-list-btn {
+            opacity: 1;
+        }
+
+        .saved-list-item .delete-list-btn:hover {
+            background: rgba(255, 59, 48, 0.2);
+            transform: scale(1.1);
+        }
+
+        .saved-list-item .list-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 12px;
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.4);
+        }
+
+        .saved-list-item .list-meta span {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .saved-list-item .list-date {
+            width: 100%;
+            margin-top: 4px;
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        .empty-sidebar {
+            text-align: center;
+            padding: 40px 20px;
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        .empty-sidebar-icon {
+            font-size: 2.5rem;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+
+        /* Menu button */
+        .menu-btn {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            width: 48px;
+            height: 48px;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            cursor: pointer;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .menu-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: scale(1.05);
+        }
+
+        .menu-btn span {
+            width: 20px;
+            height: 2px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 1px;
+            transition: all 0.3s;
+        }
+
+        .menu-btn:hover span {
+            background: #fff;
+        }
+
+        .menu-btn .badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            width: 20px;
+            height: 20px;
+            background: linear-gradient(135deg, #7000ff, #5a00cc);
+            border-radius: 50%;
+            color: #fff;
+            font-size: 0.7rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 480px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow:
+                0 25px 50px -12px rgba(0, 0, 0, 0.5),
+                inset 0 1px 1px rgba(255, 255, 255, 0.05);
+            overflow: hidden;
+            animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        header {
+            padding: 35px 30px;
+            text-align: center;
+            position: relative;
+        }
+
+        header::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 30px;
+            right: 30px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+        }
+
+        header h1 {
+            font-size: 1.75rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #fff 0%, rgba(255,255,255,0.7) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+            letter-spacing: -0.5px;
+            cursor: pointer;
+            padding: 5px 10px;
+            border-radius: 8px;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            display: inline-block;
+        }
+
+        header h1:hover {
+            background: linear-gradient(135deg, #fff 0%, rgba(255,255,255,0.9) 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+        }
+
+        header h1::after {
+            content: ' ✎';
+            font-size: 0.8rem;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        header h1:hover::after {
+            opacity: 0.5;
+        }
+
+        .title-input {
+            font-size: 1.75rem;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(120, 0, 255, 0.5);
+            border-radius: 12px;
+            color: #fff;
+            text-align: center;
+            padding: 8px 16px;
+            width: 80%;
+            max-width: 300px;
+            font-family: inherit;
+            outline: none;
+            animation: inputPop 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes inputPop {
+            from { transform: scale(0.95); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .title-input::placeholder {
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 0.9rem;
+            font-weight: 400;
+        }
+
+        .input-area {
+            display: flex;
+            padding: 25px;
+            gap: 12px;
+        }
+
+        #taskInput {
+            flex: 1;
+            padding: 16px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 14px;
+            font-size: 0.95rem;
+            color: #fff;
+            font-family: inherit;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        #taskInput::placeholder {
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        #taskInput:focus {
+            outline: none;
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(120, 0, 255, 0.5);
+            box-shadow: 0 0 0 4px rgba(120, 0, 255, 0.1);
+        }
+
+        #addBtn {
+            padding: 16px 24px;
+            background: linear-gradient(135deg, #7000ff 0%, #5a00cc 100%);
+            color: white;
+            border: none;
+            border-radius: 14px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        #addBtn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, transparent 100%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        #addBtn:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 10px 30px -10px rgba(120, 0, 255, 0.5);
+        }
+
+        #addBtn:hover::before {
+            opacity: 1;
+        }
+
+        #addBtn:active {
+            transform: translateY(0) scale(0.98);
+        }
+
+        .task-list {
+            list-style: none;
+            padding: 5px 15px 15px;
+            max-height: 320px;
+            overflow-y: auto;
+        }
+
+        .task-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .task-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .task-list::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        .task-item {
+            display: flex;
+            align-items: center;
+            padding: 18px;
+            margin: 8px 0;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 14px;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            animation: taskSlideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes taskSlideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px) scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0) scale(1);
+            }
+        }
+
+        .task-item.removing {
+            animation: taskSlideOut 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes taskSlideOut {
+            to {
+                opacity: 0;
+                transform: translateX(20px) scale(0.95);
+                height: 0;
+                padding: 0;
+                margin: 0;
+            }
+        }
+
+        .task-item:hover {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(255, 255, 255, 0.1);
+            transform: translateX(4px);
+        }
+
+        /* Custom checkbox */
+        .checkbox-wrapper {
+            position: relative;
+            width: 24px;
+            height: 24px;
+            margin-right: 15px;
+        }
+
+        .checkbox-wrapper input {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            z-index: 2;
+        }
+
+        .checkmark {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 24px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .checkbox-wrapper input:hover ~ .checkmark {
+            border-color: rgba(120, 0, 255, 0.5);
+            background: rgba(120, 0, 255, 0.1);
+        }
+
+        .checkbox-wrapper input:checked ~ .checkmark {
+            background: linear-gradient(135deg, #7000ff 0%, #5a00cc 100%);
+            border-color: transparent;
+            animation: checkPop 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes checkPop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        .checkmark::after {
+            content: '';
+            position: absolute;
+            left: 8px;
+            top: 4px;
+            width: 5px;
+            height: 10px;
+            border: solid white;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg) scale(0);
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .checkbox-wrapper input:checked ~ .checkmark::after {
+            transform: rotate(45deg) scale(1);
+        }
+
+        .task-item span {
+            flex: 1;
+            font-size: 0.95rem;
+            color: rgba(255, 255, 255, 0.9);
+            transition: all 0.3s;
+            line-height: 1.4;
+        }
+
+        .task-item.completed span {
+            text-decoration: line-through;
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        .delete-btn {
+            width: 32px;
+            height: 32px;
+            background: rgba(255, 59, 48, 0.1);
+            border: none;
+            border-radius: 10px;
+            color: #ff3b30;
+            font-size: 1.2rem;
+            cursor: pointer;
+            opacity: 0;
+            transform: scale(0.8);
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .task-item:hover .delete-btn {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .delete-btn:hover {
+            background: rgba(255, 59, 48, 0.2);
+            transform: scale(1.1);
+        }
+
+        .delete-btn:active {
+            transform: scale(0.95);
+        }
+
+        .empty-message {
+            text-align: center;
+            padding: 50px 20px;
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 0.95rem;
+        }
+
+        .empty-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            opacity: 0.5;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .stats {
+            padding: 20px 25px;
+            background: rgba(0, 0, 0, 0.2);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            color: rgba(255, 255, 255, 0.4);
+        }
+
+        .progress-bar {
+            flex: 1;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            margin: 0 20px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #7000ff, #00d4ff);
+            border-radius: 2px;
+            transition: width 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .clear-completed {
+            background: none;
+            border: none;
+            color: rgba(255, 59, 48, 0.7);
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-family: inherit;
+            padding: 8px 12px;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+
+        .clear-completed:hover {
+            background: rgba(255, 59, 48, 0.1);
+            color: #ff3b30;
+        }
+
+        /* Action buttons */
+        .actions {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            padding: 0 25px 20px;
+        }
+
+        .action-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.85rem;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .action-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            transform: translateY(-2px);
+        }
+
+        .action-btn:active {
+            transform: translateY(0) scale(0.98);
+        }
+
+        .action-btn svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+        }
+
+        .action-btn.save-btn:hover {
+            border-color: rgba(52, 199, 89, 0.5);
+            box-shadow: 0 5px 20px -5px rgba(52, 199, 89, 0.3);
+        }
+
+        .action-btn.load-btn:hover {
+            border-color: rgba(0, 212, 255, 0.5);
+            box-shadow: 0 5px 20px -5px rgba(0, 212, 255, 0.3);
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        /* Toast notification */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(30, 30, 40, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 14px 24px;
+            border-radius: 12px;
+            color: #fff;
+            font-size: 0.9rem;
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        .toast.success {
+            border-color: rgba(52, 199, 89, 0.5);
+        }
+
+        .toast.error {
+            border-color: rgba(255, 59, 48, 0.5);
+        }
+
+        /* Confetti animation for completing all tasks */
+        .confetti {
+            position: fixed;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .confetti-piece {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            animation: confettiFall 3s ease-out forwards;
+        }
+
+        @keyframes confettiFall {
+            0% {
+                transform: translateY(0) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+
+        @media (max-width: 500px) {
+            .sidebar {
+                width: 100%;
+            }
+            .menu-btn {
+                top: 10px;
+                left: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-gradient"></div>
+
+    <!-- Menu Button -->
+    <button class="menu-btn" id="menuBtn" title="Minhas Listas">
+        <span></span>
+        <span></span>
+        <span></span>
+        <div class="badge" id="listBadge">0</div>
+    </button>
+
+    <!-- Sidebar Overlay -->
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h2>Minhas Listas</h2>
+            <button class="close-sidebar" id="closeSidebar">×</button>
+        </div>
+        <div class="sidebar-content">
+            <button class="new-list-btn" id="newListBtn">
+                <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                Nova Lista
+            </button>
+            <div class="saved-lists" id="savedLists"></div>
+        </div>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1 id="listTitle" title="Clique para renomear">Lista de Tarefas</h1>
+            <p>Clique no título para renomear</p>
+        </header>
+
+        <div class="input-area">
+            <input type="text" id="taskInput" placeholder="O que precisa ser feito?" autofocus>
+            <button id="addBtn">Adicionar</button>
+        </div>
+
+        <ul class="task-list" id="taskList"></ul>
+
+        <div class="actions">
+            <button class="action-btn save-btn" id="saveBtn" title="Salvar no painel lateral">
+                <svg viewBox="0 0 24 24"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>
+                Salvar
+            </button>
+            <button class="action-btn load-btn" id="exportBtn" title="Exportar como arquivo">
+                <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+                Exportar
+            </button>
+            <input type="file" id="fileInput" accept=".json">
+        </div>
+
+        <div class="stats" id="stats" style="display: none;">
+            <span id="taskCount">0</span>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <button class="clear-completed" id="clearBtn">Limpar</button>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const taskInput = document.getElementById('taskInput');
+        const addBtn = document.getElementById('addBtn');
+        const taskList = document.getElementById('taskList');
+        const stats = document.getElementById('stats');
+        const taskCount = document.getElementById('taskCount');
+        const progressFill = document.getElementById('progressFill');
+        const clearBtn = document.getElementById('clearBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const exportBtn = document.getElementById('exportBtn');
+        const fileInput = document.getElementById('fileInput');
+        const listTitle = document.getElementById('listTitle');
+        const menuBtn = document.getElementById('menuBtn');
+        const sidebar = document.getElementById('sidebar');
+        const sidebarOverlay = document.getElementById('sidebarOverlay');
+        const closeSidebar = document.getElementById('closeSidebar');
+        const savedListsContainer = document.getElementById('savedLists');
+        const newListBtn = document.getElementById('newListBtn');
+        const listBadge = document.getElementById('listBadge');
+
+        // State
+        let currentListId = localStorage.getItem('currentListId') || null;
+        let allLists = JSON.parse(localStorage.getItem('allLists')) || {};
+        let tasks = [];
+        let listName = 'Lista de Tarefas';
+
+        // Initialize
+        function init() {
+            if (currentListId && allLists[currentListId]) {
+                loadListById(currentListId);
+            } else if (Object.keys(allLists).length > 0) {
+                const firstListId = Object.keys(allLists)[0];
+                loadListById(firstListId);
+            } else {
+                createNewList();
+            }
+            updateBadge();
+            renderSavedLists();
+        }
+
+        // Sidebar toggle
+        function openSidebar() {
+            sidebar.classList.add('active');
+            sidebarOverlay.classList.add('active');
+            renderSavedLists();
+        }
+
+        function closeSidebarFn() {
+            sidebar.classList.remove('active');
+            sidebarOverlay.classList.remove('active');
+        }
+
+        menuBtn.addEventListener('click', openSidebar);
+        closeSidebar.addEventListener('click', closeSidebarFn);
+        sidebarOverlay.addEventListener('click', closeSidebarFn);
+
+        // Update badge
+        function updateBadge() {
+            const count = Object.keys(allLists).length;
+            listBadge.textContent = count;
+            listBadge.style.display = count > 0 ? 'flex' : 'none';
+        }
+
+        // Generate unique ID
+        function generateId() {
+            return Date.now().toString(36) + Math.random().toString(36).substr(2);
+        }
+
+        // Format date in Portuguese
+        function formatDate(isoString) {
+            const date = new Date(isoString);
+            const options = {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            };
+            return date.toLocaleDateString('pt-BR', options);
+        }
+
+        // Create new list
+        function createNewList() {
+            const id = generateId();
+            currentListId = id;
+            listName = 'Nova Lista';
+            tasks = [];
+
+            allLists[id] = {
+                id,
+                name: listName,
+                tasks: [],
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+            };
+
+            saveAllLists();
+            localStorage.setItem('currentListId', id);
+
+            listTitle.textContent = listName;
+            renderTasks();
+            renderSavedLists();
+            updateBadge();
+            closeSidebarFn();
+            showToast('Nova lista criada!', 'success');
+        }
+
+        newListBtn.addEventListener('click', createNewList);
+
+        // Load list by ID
+        function loadListById(id) {
+            if (!allLists[id]) return;
+
+            currentListId = id;
+            listName = allLists[id].name;
+            tasks = allLists[id].tasks || [];
+
+            localStorage.setItem('currentListId', id);
+            listTitle.textContent = listName;
+            renderTasks();
+            renderSavedLists();
+            closeSidebarFn();
+        }
+
+        // Save current list
+        function saveCurrentList() {
+            if (!currentListId) return;
+
+            allLists[currentListId] = {
+                ...allLists[currentListId],
+                name: listName,
+                tasks: tasks,
+                updatedAt: new Date().toISOString()
+            };
+
+            saveAllLists();
+            renderSavedLists();
+            updateBadge();
+            showToast('Lista salva!', 'success');
+        }
+
+        // Save all lists to localStorage
+        function saveAllLists() {
+            localStorage.setItem('allLists', JSON.stringify(allLists));
+        }
+
+        // Auto-save tasks
+        function saveTasks() {
+            if (!currentListId) return;
+
+            allLists[currentListId] = {
+                ...allLists[currentListId],
+                name: listName,
+                tasks: tasks,
+                updatedAt: new Date().toISOString()
+            };
+
+            saveAllLists();
+        }
+
+        // Delete list
+        function deleteList(id, event) {
+            event.stopPropagation();
+
+            if (Object.keys(allLists).length <= 1) {
+                showToast('Você precisa ter pelo menos uma lista!', 'error');
+                return;
+            }
+
+            delete allLists[id];
+            saveAllLists();
+
+            if (currentListId === id) {
+                const firstListId = Object.keys(allLists)[0];
+                loadListById(firstListId);
+            }
+
+            renderSavedLists();
+            updateBadge();
+            showToast('Lista excluída!', 'success');
+        }
+
+        // Render saved lists in sidebar
+        function renderSavedLists() {
+            const listsArray = Object.values(allLists).sort((a, b) =>
+                new Date(b.updatedAt) - new Date(a.updatedAt)
+            );
+
+            if (listsArray.length === 0) {
+                savedListsContainer.innerHTML = `
+                    <div class="empty-sidebar">
+                        <div class="empty-sidebar-icon">📋</div>
+                        <div>Nenhuma lista salva ainda</div>
+                    </div>
+                `;
+                return;
+            }
+
+            savedListsContainer.innerHTML = listsArray.map(list => {
+                const totalTasks = list.tasks?.length || 0;
+                const completedTasks = list.tasks?.filter(t => t.completed).length || 0;
+                const isActive = list.id === currentListId;
+                const createdDate = list.createdAt ? formatDate(list.createdAt) : 'Data desconhecida';
+
+                return `
+                    <div class="saved-list-item ${isActive ? 'active' : ''}"
+                         onclick="loadListById('${list.id}')">
+                        <div class="list-info">
+                            <span class="list-name">${escapeHtml(list.name)}</span>
+                            <button class="delete-list-btn"
+                                    onclick="deleteList('${list.id}', event)"
+                                    title="Excluir lista">×</button>
+                        </div>
+                        <div class="list-meta">
+                            <span>📝 ${totalTasks} tarefa${totalTasks !== 1 ? 's' : ''}</span>
+                            <span>✅ ${completedTasks} concluída${completedTasks !== 1 ? 's' : ''}</span>
+                            <span class="list-date">📅 Criada em ${createdDate}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Edit title functionality
+        function editTitle() {
+            const currentName = listTitle.textContent;
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'title-input';
+            input.value = currentName;
+            input.placeholder = 'Nome da lista...';
+
+            listTitle.replaceWith(input);
+            input.focus();
+            input.select();
+
+            function saveTitle() {
+                const newName = input.value.trim() || 'Lista de Tarefas';
+                listName = newName;
+
+                const newTitle = document.createElement('h1');
+                newTitle.id = 'listTitle';
+                newTitle.title = 'Clique para renomear';
+                newTitle.textContent = newName;
+                newTitle.addEventListener('click', editTitle);
+
+                input.replaceWith(newTitle);
+                saveTasks();
+                renderSavedLists();
+                showToast('Lista renomeada!', 'success');
+            }
+
+            input.addEventListener('blur', saveTitle);
+            input.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') input.blur();
+            });
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    input.value = currentName;
+                    input.blur();
+                }
+            });
+        }
+
+        listTitle.addEventListener('click', editTitle);
+
+        // Toast notification
+        function showToast(message, type = 'success') {
+            const existingToast = document.querySelector('.toast');
+            if (existingToast) existingToast.remove();
+
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.innerHTML = `
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    ${type === 'success'
+                        ? '<path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>'
+                        : '<path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>'}
+                </svg>
+                ${message}
+            `;
+            document.body.appendChild(toast);
+
+            setTimeout(() => toast.classList.add('show'), 10);
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 400);
+            }, 3000);
+        }
+
+        // Export list to file
+        function exportList() {
+            if (tasks.length === 0) {
+                showToast('A lista está vazia!', 'error');
+                return;
+            }
+
+            const data = {
+                name: listName,
+                exportedAt: new Date().toISOString(),
+                tasks: tasks
+            };
+
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const date = new Date().toLocaleDateString('pt-BR').replace(/\//g, '-');
+            const safeName = listName.toLowerCase().replace(/[^a-z0-9]/g, '_');
+            a.download = `${safeName}_${date}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('Lista exportada!', 'success');
+        }
+
+        // Import list from file
+        function importList(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.tasks && Array.isArray(data.tasks)) {
+                        // Create new list with imported data
+                        const id = generateId();
+                        allLists[id] = {
+                            id,
+                            name: data.name || 'Lista Importada',
+                            tasks: data.tasks,
+                            createdAt: new Date().toISOString(),
+                            updatedAt: new Date().toISOString()
+                        };
+                        saveAllLists();
+                        loadListById(id);
+                        updateBadge();
+                        showToast(`"${data.name || 'Lista'}" importada!`, 'success');
+                    } else {
+                        showToast('Arquivo inválido!', 'error');
+                    }
+                } catch (err) {
+                    showToast('Erro ao ler o arquivo!', 'error');
+                }
+            };
+            reader.readAsText(file);
+            fileInput.value = '';
+        }
+
+        saveBtn.addEventListener('click', saveCurrentList);
+        exportBtn.addEventListener('click', exportList);
+        fileInput.addEventListener('change', importList);
+
+        // Allow drag and drop import
+        document.body.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+        });
+
+        document.body.addEventListener('drop', (e) => {
+            e.preventDefault();
+            const file = e.dataTransfer.files[0];
+            if (file && file.name.endsWith('.json')) {
+                fileInput.files = e.dataTransfer.files;
+                fileInput.dispatchEvent(new Event('change'));
+            }
+        });
+
+        function updateProgress() {
+            const total = tasks.length;
+            const completed = tasks.filter(t => t.completed).length;
+            const pending = total - completed;
+
+            taskCount.textContent = `${pending} pendente${pending !== 1 ? 's' : ''}`;
+            progressFill.style.width = total > 0 ? `${(completed / total) * 100}%` : '0%';
+
+            if (total > 0 && completed === total) {
+                triggerConfetti();
+            }
+        }
+
+        function triggerConfetti() {
+            const colors = ['#7000ff', '#00d4ff', '#ff3b30', '#ffcc00', '#34c759'];
+            const container = document.createElement('div');
+            container.className = 'confetti';
+            document.body.appendChild(container);
+
+            for (let i = 0; i < 50; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece';
+                piece.style.left = Math.random() * 100 + 'vw';
+                piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+                piece.style.animationDelay = Math.random() * 0.5 + 's';
+                piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+                container.appendChild(piece);
+            }
+
+            setTimeout(() => container.remove(), 3500);
+        }
+
+        function renderTasks() {
+            if (tasks.length === 0) {
+                taskList.innerHTML = `
+                    <li class="empty-message">
+                        <div class="empty-icon">✨</div>
+                        <div>Nenhuma tarefa ainda.<br>Adicione uma para começar!</div>
+                    </li>
+                `;
+                stats.style.display = 'none';
+                return;
+            }
+
+            stats.style.display = 'flex';
+            updateProgress();
+
+            taskList.innerHTML = tasks.map((task, index) => `
+                <li class="task-item ${task.completed ? 'completed' : ''}" data-index="${index}">
+                    <label class="checkbox-wrapper">
+                        <input type="checkbox" ${task.completed ? 'checked' : ''} onchange="toggleTask(${index})">
+                        <span class="checkmark"></span>
+                    </label>
+                    <span>${escapeHtml(task.text)}</span>
+                    <button class="delete-btn" onclick="deleteTask(${index})">×</button>
+                </li>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function addTask() {
+            const text = taskInput.value.trim();
+            if (text) {
+                tasks.unshift({ text, completed: false });
+                saveTasks();
+                renderTasks();
+                taskInput.value = '';
+                taskInput.focus();
+            } else {
+                taskInput.style.animation = 'none';
+                taskInput.offsetHeight;
+                taskInput.style.animation = 'shake 0.4s ease';
+            }
+        }
+
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes shake {
+                0%, 100% { transform: translateX(0); }
+                25% { transform: translateX(-5px); }
+                75% { transform: translateX(5px); }
+            }
+        `;
+        document.head.appendChild(style);
+
+        function toggleTask(index) {
+            tasks[index].completed = !tasks[index].completed;
+            saveTasks();
+
+            const item = document.querySelector(`[data-index="${index}"]`);
+            item.classList.toggle('completed');
+            updateProgress();
+        }
+
+        function deleteTask(index) {
+            const item = document.querySelector(`[data-index="${index}"]`);
+            item.classList.add('removing');
+
+            setTimeout(() => {
+                tasks.splice(index, 1);
+                saveTasks();
+                renderTasks();
+            }, 300);
+        }
+
+        function clearCompleted() {
+            const completedItems = document.querySelectorAll('.task-item.completed');
+            completedItems.forEach((item, i) => {
+                setTimeout(() => item.classList.add('removing'), i * 50);
+            });
+
+            setTimeout(() => {
+                tasks = tasks.filter(t => !t.completed);
+                saveTasks();
+                renderTasks();
+            }, completedItems.length * 50 + 300);
+        }
+
+        addBtn.addEventListener('click', addTask);
+        taskInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addTask();
+        });
+        clearBtn.addEventListener('click', clearCompleted);
+
+        // Keyboard shortcut to open sidebar
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && sidebar.classList.contains('active')) {
+                closeSidebarFn();
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key === 'm') {
+                e.preventDefault();
+                openSidebar();
+            }
+        });
+
+        // Initialize app
+        init();
+    </script>
+</body>
+</html>

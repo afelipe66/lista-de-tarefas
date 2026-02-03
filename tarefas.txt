@@ -1,0 +1,11 @@
+LISTA DE TAREFAS
+================
+
+[ ] Tarefa 1
+[ ] Tarefa 2
+[ ] Tarefa 3
+
+----------------
+Legenda:
+[ ] Pendente
+[x] Concluída
